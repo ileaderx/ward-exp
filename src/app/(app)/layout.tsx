@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { BottomTabs, Sidebar } from "@/components/Nav";
 import { Toaster } from "@/components/Toast";
 import { Scroller } from "@/components/Scroller";
@@ -7,7 +7,7 @@ import { Scroller } from "@/components/Scroller";
 // misplaces position:fixed bars (mid-screen tab bar after the keyboard closes,
 // content under the status bar), so the tab bar here is a normal flex child.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireSession();
+  await requireUser();
   return (
     <Toaster>
       <div className="app-shell pt-safe flex h-dvh flex-col overflow-hidden md:flex-row md:pt-0">

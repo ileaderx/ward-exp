@@ -1,4 +1,6 @@
 import "server-only";
+import { Types } from "mongoose";
+import { requireUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { parseDay, toISODay } from "@/lib/dates";
 import { roundMoney } from "@/lib/format";
@@ -8,6 +10,13 @@ import type { DebtItem, ExpenseItem, PersonSummary } from "@/lib/types";
 
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// The signed-in account's id. Every query below starts from it.
+async function owner() {
+  const user = await requireUser();
+  await connectDB();
+  return new Types.ObjectId(user.id);
 }
 
 function rangeFilter(from: string, to: string) {
@@ -46,8 +55,8 @@ export function toDebtItem(doc: DebtDoc): DebtItem {
 }
 
 export async function listExpenses(opts: { from: string; to: string; q?: string; category?: string; limit?: number }) {
-  await connectDB();
-  const filter: Record<string, unknown> = { date: rangeFilter(opts.from, opts.to) };
+  const userId = await owner();
+  const filter: Record<string, unknown> = { userId, date: rangeFilter(opts.from, opts.to) };
   if (opts.category) filter.category = opts.category;
   if (opts.q) {
     const rx = new RegExp(escapeRegex(opts.q), "i");
@@ -60,14 +69,14 @@ export async function listExpenses(opts: { from: string; to: string; q?: string;
 }
 
 export async function expenseStats(from: string, to: string) {
-  await connectDB();
+  const userId = await owner();
   const [result] = await Expense.aggregate<{
     total: { sum: number; count: number }[];
     byCategory: { _id: string; sum: number; count: number }[];
     byDay: { _id: string; sum: number }[];
     byMonth: { _id: string; sum: number }[];
   }>([
-    { $match: { date: rangeFilter(from, to) } },
+    { $match: { userId, date: rangeFilter(from, to) } },
     {
       $facet: {
         total: [{ $group: { _id: null, sum: { $sum: "$amount" }, count: { $sum: 1 } } }],
@@ -93,14 +102,14 @@ export async function expenseStats(from: string, to: string) {
 }
 
 export async function expenseCategories() {
-  await connectDB();
-  const used = (await Expense.distinct("category")) as string[];
+  const userId = await owner();
+  const used = (await Expense.distinct("category", { userId })) as string[];
   return used.sort((a, b) => a.localeCompare(b));
 }
 
 export async function listDebts(opts: { personKey?: string; status?: "open" | "settled" | "all" } = {}) {
-  await connectDB();
-  const filter: Record<string, unknown> = {};
+  const userId = await owner();
+  const filter: Record<string, unknown> = { userId };
   if (opts.personKey) filter.personKey = opts.personKey;
   if (opts.status === "open") filter.settled = false;
   if (opts.status === "settled") filter.settled = true;
@@ -109,7 +118,7 @@ export async function listDebts(opts: { personKey?: string; status?: "open" | "s
 }
 
 export async function peopleSummary(): Promise<PersonSummary[]> {
-  await connectDB();
+  const userId = await owner();
   const rows = await Debt.aggregate<{
     _id: string;
     person: string;
@@ -119,6 +128,7 @@ export async function peopleSummary(): Promise<PersonSummary[]> {
     totalCount: number;
     lastDate: Date;
   }>([
+    { $match: { userId } },
     { $sort: { date: -1, createdAt: -1 } },
     {
       $group: {
@@ -149,9 +159,9 @@ export async function peopleSummary(): Promise<PersonSummary[]> {
 }
 
 export async function debtTotals() {
-  await connectDB();
+  const userId = await owner();
   const rows = await Debt.aggregate<{ _id: string; remaining: number; count: number }>([
-    { $match: { settled: false } },
+    { $match: { userId, settled: false } },
     { $group: { _id: "$direction", remaining: { $sum: { $subtract: ["$amount", "$paid"] } }, count: { $sum: 1 } } },
   ]);
   const find = (dir: string) => rows.find((r) => r._id === dir);
@@ -164,14 +174,15 @@ export async function debtTotals() {
 }
 
 export async function debtActivity(from: string, to: string) {
-  await connectDB();
+  const userId = await owner();
   const range = rangeFilter(from, to);
   const [created, payments] = await Promise.all([
     Debt.aggregate<{ _id: string; sum: number; count: number }>([
-      { $match: { date: range } },
+      { $match: { userId, date: range } },
       { $group: { _id: "$direction", sum: { $sum: "$amount" }, count: { $sum: 1 } } },
     ]),
     Debt.aggregate<{ _id: string; sum: number }>([
+      { $match: { userId } },
       { $unwind: "$payments" },
       { $match: { "payments.date": range } },
       { $group: { _id: "$direction", sum: { $sum: "$payments.amount" } } },
@@ -187,8 +198,8 @@ export async function debtActivity(from: string, to: string) {
 }
 
 export async function upcomingDebts(limit = 5) {
-  await connectDB();
-  const docs = await Debt.find({ settled: false, dueDate: { $ne: null } })
+  const userId = await owner();
+  const docs = await Debt.find({ userId, settled: false, dueDate: { $ne: null } })
     .sort({ dueDate: 1 })
     .limit(limit)
     .lean<DebtDoc[]>();
@@ -196,8 +207,9 @@ export async function upcomingDebts(limit = 5) {
 }
 
 export async function personNames() {
-  await connectDB();
+  const userId = await owner();
   const rows = await Debt.aggregate<{ _id: string; person: string }>([
+    { $match: { userId } },
     { $sort: { date: -1 } },
     { $group: { _id: "$personKey", person: { $first: "$person" } } },
     { $sort: { person: 1 } },

@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { listDebts, listExpenses } from "@/lib/data";
 import { isISODay, todayISO } from "@/lib/dates";
 
@@ -14,7 +14,7 @@ function csv(rows: (string | number | null)[][]) {
 }
 
 export async function GET(req: Request) {
-  if (!(await getSession())) return new Response("غير مصرح", { status: 401 });
+  if (!(await getCurrentUser())) return new Response("غير مصرح", { status: 401 });
 
   const url = new URL(req.url);
   const today = todayISO();

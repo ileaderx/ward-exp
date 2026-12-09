@@ -8,7 +8,7 @@ Built with Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4 and
 
 | Page | What it does |
 | --- | --- |
-| **Login** | Single account, set with environment variables |
+| **Accounts** | Sign up at `/signup`; each account sees only its own expenses and debts. Admins add, reset, promote and delete users from **حسابي** (`/account`) |
 | **Dashboard** | Spent this month / today, change vs last month, owed to me / I owe, last 7 days chart, top categories, recent expenses, debts due soon. Quick "Add expense" and "Add debt" buttons |
 | **Expenses** | Add with an amount, a category (tap one or type your own), date and note. Browse by month, filter by category, search notes. Tap any expense to edit or delete it |
 | **Debts** | Type the person's name (previous names are suggested). Choose "They owe me" or "I owe them", amount, optional due date. One row per person with the balance. Open a person to record partial payments ("Got paid" / "I paid"), edit, or delete |
@@ -36,7 +36,7 @@ NEXT_PUBLIC_CURRENCY="KWD"           # optional, defaults to KWD
 APP_TIMEZONE="Asia/Kuwait"           # optional, defaults to Asia/Kuwait
 ```
 
-The login email and password live only in these variables. They are never committed to the repository.
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` set up the first admin. The first time you sign in with them, the app creates that admin account (password stored as a bcrypt hash) and assigns it any expenses and debts saved before accounts existed. After that the account lives in the database: change its password from **حسابي**, and the variables are no longer checked. They are never committed to the repository.
 
 ### 3. Run locally
 

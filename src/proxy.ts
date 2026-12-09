@@ -7,7 +7,7 @@ export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/signup") {
     return session ? NextResponse.redirect(new URL("/dashboard", req.url)) : NextResponse.next();
   }
   if (!session) {

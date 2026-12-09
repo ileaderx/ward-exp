@@ -10,8 +10,10 @@ function secret() {
   return new TextEncoder().encode(value);
 }
 
-export async function signSession(email: string) {
-  return new SignJWT({ email })
+// The token only names the account; name and role are read from the database
+// on each request, so changes and deleted accounts take effect at once.
+export async function signSession(userId: string) {
+  return new SignJWT({ uid: userId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
@@ -22,7 +24,8 @@ export async function verifySession(token: string | undefined) {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return typeof payload.email === "string" ? { email: payload.email } : null;
+    // Tokens from the single-user version carry no uid and must sign in again.
+    return typeof payload.uid === "string" ? { userId: payload.uid } : null;
   } catch {
     return null;
   }

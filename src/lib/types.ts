@@ -37,3 +37,13 @@ export type PersonSummary = {
 };
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+
+export type UserItem = {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "user";
+  createdAt: string;
+  expenses: number;
+  debts: number;
+};

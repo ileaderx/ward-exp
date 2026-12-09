@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
-import { getSession } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import { cleanMongoUri, connectDB } from "@/lib/mongodb";
 import Expense from "@/models/Expense";
 import Debt from "@/models/Debt";
@@ -24,9 +25,10 @@ function hint(err: unknown) {
   return "خطأ غير معروف، ابعت الرسالة كاملة.";
 }
 
-// Lets the signed-in owner see why the database connection fails, without exposing secrets.
+// Lets a signed-in user see why the database connection fails, without exposing secrets.
 export async function GET() {
-  if (!(await getSession())) return json({ ok: false, error: "سجّل الدخول أولاً" }, 401);
+  const session = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session || !mongoose.isValidObjectId(session.userId)) return json({ ok: false, error: "سجّل الدخول أولاً" }, 401);
   const env = {
     MONGODB_URI: Boolean(process.env.MONGODB_URI),
     // Only the scheme, never the credentials.
@@ -37,7 +39,9 @@ export async function GET() {
   };
   try {
     await connectDB();
-    const [expenses, debts] = await Promise.all([Expense.countDocuments(), Debt.countDocuments()]);
+    // Only the caller's own records.
+    const userId = session.userId;
+    const [expenses, debts] = await Promise.all([Expense.countDocuments({ userId }), Debt.countDocuments({ userId })]);
     return json({ ok: true, database: mongoose.connection.name, expenses, debts, env });
   } catch (err) {
     const e = err as { name?: string; code?: number; message?: string };

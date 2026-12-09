@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { BarChart3, HandCoins, LayoutDashboard, LogOut, Wallet } from "lucide-react";
-import { logout } from "@/lib/actions";
+import { BarChart3, HandCoins, LayoutDashboard, LogOut, UserRound, Wallet } from "lucide-react";
+import { logout } from "@/lib/account-actions";
 import { AppIconArt } from "@/components/AppIcon";
 
 const LINKS = [
@@ -44,6 +44,18 @@ export function Sidebar() {
           );
         })}
       </nav>
+      <Link
+        href="/account"
+        className={clsx(
+          "mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+          pathname.startsWith("/account")
+            ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100"
+            : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900",
+        )}
+      >
+        <UserRound className="size-5" />
+        حسابي
+      </Link>
       <form action={logout}>
         <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-900">
           <LogOut className="size-5" />

@@ -1,65 +1,16 @@
 "use server";
 
-import { timingSafeEqual, createHash } from "node:crypto";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, Types } from "mongoose";
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { isISODay, parseDay } from "@/lib/dates";
 import { money, roundMoney } from "@/lib/format";
-import { SESSION_COOKIE, SESSION_MAX_AGE, signSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
 import Expense from "@/models/Expense";
 import Debt, { DEBT_DIRECTIONS } from "@/models/Debt";
 import { personKey } from "@/lib/people";
-
-/* ---------- auth ---------- */
-
-function sameText(a: string, b: string) {
-  // Hashing first gives equal-length buffers, which timingSafeEqual requires.
-  const ha = createHash("sha256").update(a).digest();
-  const hb = createHash("sha256").update(b).digest();
-  return timingSafeEqual(ha, hb);
-}
-
-export async function login(_prev: { error?: string; email?: string } | undefined, formData: FormData) {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const password = String(formData.get("password") ?? "");
-  const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD ?? "";
-
-  if (!adminEmail || !adminPassword) {
-    return { error: "تسجيل الدخول غير مُعد. أضف ADMIN_EMAIL و ADMIN_PASSWORD.", email };
-  }
-
-  const ok = sameText(email, adminEmail) && sameText(password, adminPassword);
-  if (!ok) {
-    // Slows down password guessing.
-    await new Promise((r) => setTimeout(r, 800));
-    return { error: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", email };
-  }
-
-  const store = await cookies();
-  store.set(SESSION_COOKIE, await signSession(adminEmail), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
-
-  const next = String(formData.get("next") ?? "");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
-}
-
-export async function logout() {
-  const store = await cookies();
-  store.delete(SESSION_COOKIE);
-  redirect("/login");
-}
 
 /* ---------- helpers ---------- */
 
@@ -80,11 +31,13 @@ function refreshAll() {
   revalidatePath("/", "layout");
 }
 
-async function guard<T>(fn: () => Promise<T>): Promise<T | ActionResult> {
-  await requireSession();
+// Signs the caller in, connects, and hands over their id so every query is
+// limited to their own records.
+async function guard<T>(fn: (userId: Types.ObjectId) => Promise<T>): Promise<T | ActionResult> {
+  const user = await requireUser();
   try {
     await connectDB();
-    return await fn();
+    return await fn(new Types.ObjectId(user.id));
   } catch (err) {
     console.error(err);
     return { ok: false, error: "صار خطأ، حاول مرة ثانية." };
@@ -102,7 +55,7 @@ const expenseSchema = z.object({
 });
 
 export async function saveExpense(formData: FormData): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const { id, date, ...rest } = parsed.data;
@@ -110,10 +63,10 @@ export async function saveExpense(formData: FormData): Promise<ActionResult> {
 
     if (id) {
       if (!isValidObjectId(id)) return { ok: false, error: "المصروف غير موجود" };
-      const updated = await Expense.findByIdAndUpdate(id, values);
+      const updated = await Expense.findOneAndUpdate({ _id: id, userId }, values);
       if (!updated) return { ok: false, error: "المصروف غير موجود" };
     } else {
-      await Expense.create(values);
+      await Expense.create({ ...values, userId });
     }
     refreshAll();
     return { ok: true, message: id ? "تم تعديل المصروف" : "تمت إضافة المصروف" };
@@ -121,9 +74,9 @@ export async function saveExpense(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deleteExpense(id: string): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     if (!isValidObjectId(id)) return { ok: false, error: "المصروف غير موجود" };
-    await Expense.findByIdAndDelete(id);
+    await Expense.deleteOne({ _id: id, userId });
     refreshAll();
     return { ok: true, message: "تم حذف المصروف" };
   });
@@ -142,7 +95,7 @@ const debtSchema = z.object({
 });
 
 export async function saveDebt(formData: FormData): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     const parsed = debtSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const { id, person, date, dueDate, ...rest } = parsed.data;
@@ -157,7 +110,7 @@ export async function saveDebt(formData: FormData): Promise<ActionResult> {
 
     if (id) {
       if (!isValidObjectId(id)) return { ok: false, error: "الدين غير موجود" };
-      const debt = await Debt.findById(id);
+      const debt = await Debt.findOne({ _id: id, userId });
       if (!debt) return { ok: false, error: "الدين غير موجود" };
       if (values.amount < debt.paid) {
         return { ok: false, error: `المبلغ لا يمكن أن يكون أقل من المدفوع (${money(debt.paid)})` };
@@ -166,7 +119,7 @@ export async function saveDebt(formData: FormData): Promise<ActionResult> {
       debt.settled = roundMoney(debt.amount - debt.paid) <= 0;
       await debt.save();
     } else {
-      await Debt.create(values);
+      await Debt.create({ ...values, userId });
     }
     refreshAll();
     return { ok: true, message: id ? "تم تعديل الدين" : "تمت إضافة الدين" };
@@ -174,9 +127,9 @@ export async function saveDebt(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deleteDebt(id: string): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     if (!isValidObjectId(id)) return { ok: false, error: "الدين غير موجود" };
-    await Debt.findByIdAndDelete(id);
+    await Debt.deleteOne({ _id: id, userId });
     refreshAll();
     return { ok: true, message: "تم حذف الدين" };
   });
@@ -190,12 +143,12 @@ const paymentSchema = z.object({
 });
 
 export async function addPayment(formData: FormData): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     const parsed = paymentSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
     const { debtId, amount, date, note } = parsed.data;
 
-    const debt = await Debt.findById(debtId);
+    const debt = await Debt.findOne({ _id: debtId, userId });
     if (!debt) return { ok: false, error: "الدين غير موجود" };
     const remaining = roundMoney(debt.amount - debt.paid);
     if (remaining <= 0) return { ok: false, error: "هذا الدين مسدد بالكامل" };
@@ -211,9 +164,9 @@ export async function addPayment(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deletePayment(debtId: string, paymentId: string): Promise<ActionResult> {
-  return guard(async () => {
+  return guard(async (userId) => {
     if (!isValidObjectId(debtId)) return { ok: false, error: "الدين غير موجود" };
-    const debt = await Debt.findById(debtId);
+    const debt = await Debt.findOne({ _id: debtId, userId });
     const payment = debt?.payments.id(paymentId);
     if (!debt || !payment) return { ok: false, error: "الدفعة غير موجودة" };
     debt.paid = roundMoney(Math.max(0, debt.paid - payment.amount));

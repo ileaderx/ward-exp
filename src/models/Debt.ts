@@ -15,9 +15,11 @@ const PaymentSchema = new Schema(
 
 const DebtSchema = new Schema(
   {
+    // Owner. Every query filters by it so each account only sees its own data.
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     person: { type: String, required: true, trim: true, maxlength: 60 },
     // See personKey() in lib/people.ts
-    personKey: { type: String, required: true, index: true },
+    personKey: { type: String, required: true },
     direction: { type: String, enum: DEBT_DIRECTIONS, required: true },
     amount: { type: Number, required: true, min: 0.001 },
     paid: { type: Number, required: true, default: 0, min: 0 },
@@ -25,10 +27,13 @@ const DebtSchema = new Schema(
     note: { type: String, trim: true, maxlength: 200, default: "" },
     date: { type: Date, required: true },
     dueDate: { type: Date, default: null },
-    settled: { type: Boolean, default: false, index: true },
+    settled: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
+
+DebtSchema.index({ userId: 1, personKey: 1 });
+DebtSchema.index({ userId: 1, settled: 1, date: -1 });
 
 export type DebtDoc = InferSchemaType<typeof DebtSchema> & { _id: mongoose.Types.ObjectId };
 
