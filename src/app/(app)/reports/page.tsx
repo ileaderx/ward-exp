@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import clsx from "clsx";
-import { Download } from "lucide-react";
 import { debtActivity, debtTotals, expenseStats, listExpenses, peopleSummary } from "@/lib/data";
 import { addDays, formatDay, formatMonth } from "@/lib/dates";
 import { money } from "@/lib/format";
@@ -9,6 +8,7 @@ import { PRESETS, daysBetween, resolveRange } from "@/lib/ranges";
 import { PageHeader } from "@/components/PageHeader";
 import { CategoryBars, ColumnChart } from "@/components/Charts";
 import { ExpenseRow } from "@/components/ExpenseRow";
+import { ExportButton } from "./ExportButton";
 import { PrintButton } from "./PrintButton";
 
 export const metadata: Metadata = { title: "التقارير" };
@@ -44,10 +44,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         subtitle={`${formatDay(from)} – ${formatDay(to)}`}
         action={
           <>
-            <a href={`/api/export?from=${from}&to=${to}`} className="btn-ghost px-3 py-2.5" aria-label="تنزيل ملف Excel">
-              <Download className="size-4" />
-              <span className="hidden sm:inline">Excel</span>
-            </a>
+            <ExportButton from={from} to={to} />
             <PrintButton />
           </>
         }
