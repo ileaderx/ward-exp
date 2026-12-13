@@ -8,7 +8,8 @@ Built with Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4 and
 
 | Page | What it does |
 | --- | --- |
-| **Accounts** | Sign up at `/signup`; each account sees only its own expenses and debts. Admins add, reset, promote and delete users from **حسابي** (`/account`) |
+| **Accounts** | Sign up at `/signup`; each account sees only its own expenses and debts. **حسابي** (`/account`) changes the name and password, turns on the Face ID / fingerprint lock (in the phone app) and deletes the account with all its data. Admins also add, reset, promote and delete users there |
+| **Public pages** | `/privacy`, `/support` and `/delete-account` in Arabic and English, open without signing in. The app stores link to them |
 | **Dashboard** | Spent this month / today, change vs last month, owed to me / I owe, last 7 days chart, top categories, recent expenses, debts due soon. Quick "Add expense" and "Add debt" buttons |
 | **Expenses** | Add with an amount, a category (tap one or type your own), date and note. Browse by month, filter by category, search notes. Tap any expense to edit or delete it |
 | **Debts** | Type the person's name (previous names are suggested). Choose "They owe me" or "I owe them", amount, optional due date. One row per person with the balance. Open a person to record partial payments ("Got paid" / "I paid"), edit, or delete |
@@ -58,6 +59,12 @@ npm run dev     # http://localhost:3000
 3. Tap **Share** → **Add to Home Screen** → **Add**.
 
 The app opens full screen with its own icon and stays signed in for 30 days.
+
+## iPhone and Android apps
+
+`mobile/` holds the App Store and Google Play apps (Capacitor 9). They open the live site full screen and add native features: Face ID / fingerprint lock, the system share sheet for report exports, haptics, a launch screen and an offline page. Website changes reach the apps right away; the stores only need a new build when `mobile/` changes.
+
+`store/` has everything for publishing: listing texts, screenshots, graphics and a step-by-step guide in Arabic ([store/README.md](store/README.md)).
 
 ## Scripts
 

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>مصاريفي</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f6fa;
+        --card: #ffffff;
+        --text: #18181b;
+        --muted: #71717a;
+        --brand: #4f46e5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0c10;
+          --card: #18181b;
+          --text: #f4f4f5;
+          --muted: #a1a1aa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, "SF Arabic", "Noto Sans Arabic", Roboto, "Segoe UI", sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      main {
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: calc(24px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom));
+        text-align: center;
+        line-height: 1.6;
+      }
+      .icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1, #4338ca);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 8px;
+        box-shadow: 0 10px 30px rgba(79, 70, 229, 0.3);
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 300px;
+      }
+      button {
+        margin-top: 12px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--brand);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        font-size: 17px;
+        padding: 14px 40px;
+      }
+      button:active {
+        opacity: 0.85;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="icon" aria-hidden="true">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h.01" />
+          <path d="M8.5 16.4a5 5 0 0 1 7 0" />
+          <path d="M5 12.9a10 10 0 0 1 14 0" />
+          <path d="M2 8.8a15 15 0 0 1 20 0" />
+          <line x1="2" y1="2" x2="22" y2="22" />
+        </svg>
+      </div>
+      <h1>ما في اتصال بالإنترنت</h1>
+      <p>تأكد من اتصالك بالإنترنت وحاول مرة ثانية. بياناتك محفوظة بأمان.</p>
+      <button type="button" id="retry">إعادة المحاولة</button>
+    </main>
+    <script>
+      // Keep in step with server.url in capacitor.config.ts.
+      var APP_URL = "https://ward-exp.ship2bro.com/";
+      function retry() {
+        window.location.replace(APP_URL);
+      }
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+      // On iOS this page can reach the native side; Android hides the splash on its own.
+      try {
+        window.Capacitor && window.Capacitor.Plugins.SplashScreen && window.Capacitor.Plugins.SplashScreen.hide();
+      } catch (e) {}
+    </script>
+  </body>
+</html>

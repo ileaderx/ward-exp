@@ -1,0 +1,31 @@
+{
+  "name": "ward-exp-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone and Android app shell for مصاريفي (Capacitor). The app itself is the website; this wraps it with native features.",
+  "scripts": {
+    "sync": "cap sync",
+    "ios": "cap open ios",
+    "android": "cap open android",
+    "assets": "node scripts/make-assets.cjs && capacitor-assets generate --ios --android"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capgo/capacitor-native-biometric": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "5.9"
+  }
+}
