@@ -64,6 +64,8 @@ The app opens full screen with its own icon and stays signed in for 30 days.
 
 `mobile/` holds the App Store and Google Play apps (Capacitor 9). They open the live site full screen and add native features: Face ID / fingerprint lock, the system share sheet for report exports, haptics, a launch screen and an offline page. Website changes reach the apps right away; the stores only need a new build when `mobile/` changes.
 
+`.github/workflows/ios.yml` builds the iPhone app on GitHub's macOS machines and uploads it to App Store Connect, so no Mac is needed.
+
 `store/` has everything for publishing: listing texts, screenshots, graphics and a step-by-step guide in Arabic ([store/README.md](store/README.md)).
 
 ## Scripts

@@ -1,0 +1,164 @@
+# Builds the iPhone app on a GitHub macOS machine and uploads it to App Store
+# Connect (TestFlight), so no Mac is needed. One-time setup: store/README.md.
+#
+# - A push that changes mobile/ only checks that the app still builds.
+# - Run it by hand (Actions → iOS app → Run workflow) to sign and upload.
+#
+# Signing: the archive is built unsigned and signed once at export with
+# Apple's cloud-managed distribution certificate, using the App Store Connect
+# API key. No certificate or profile files, and no new certificate per run.
+name: iOS app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Sign and upload to App Store Connect (TestFlight)"
+        type: boolean
+        default: true
+      version:
+        description: "App version, like 1.0.1 (leave empty to keep the current one)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    name: Build iOS app
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Prepare the Xcode project
+        run: npx cap sync ios
+
+      - name: Build the app (unsigned archive)
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          set -eo pipefail
+          extra=()
+          if [ -n "$VERSION" ]; then
+            if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+              echo "::error title=Version::The version must look like 1.0.1"
+              exit 1
+            fi
+            extra+=("MARKETING_VERSION=$VERSION")
+          fi
+          log="$RUNNER_TEMP/archive.log"
+          if ! xcodebuild archive \
+              -project ios/App/App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -destination "generic/platform=iOS" \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              CODE_SIGNING_ALLOWED=NO \
+              CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+              "${extra[@]}" > "$log" 2>&1; then
+            grep -E "error:|fatal error" "$log" | sort -u | head -20 | sed 's/^/::error title=Xcode build::/' || true
+            tail -80 "$log"
+            exit 1
+          fi
+          tail -3 "$log"
+
+      - name: Sign and upload to App Store Connect
+        if: github.event_name == 'workflow_dispatch' && inputs.upload
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -eo pipefail
+          missing=""
+          [ -n "$TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          [ -n "$KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing secrets::Add these in the repository's Settings > Secrets and variables > Actions:$missing"
+            exit 1
+          fi
+
+          key="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$KEY_P8" > "$key"
+          chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+
+          plist="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          log="$RUNNER_TEMP/export.log"
+          if ! xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              -exportOptionsPlist "$plist" \
+              -exportPath "$RUNNER_TEMP/export" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$key" \
+              -authenticationKeyID "$KEY_ID" \
+              -authenticationKeyIssuerID "$ISSUER_ID" > "$log" 2>&1; then
+            grep -iE "error" "$log" | sort -u | head -20 | sed 's/^/::error title=Signing or upload::/' || true
+            tail -80 "$log"
+            exit 1
+          fi
+          tail -5 "$log"
+
+      - name: Summary
+        env:
+          UPLOADED: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$RUNNER_TEMP/App.xcarchive/Info.plist")
+          if [ "$UPLOADED" = "true" ]; then
+            echo "### تم رفع نسخة الآيفون $version (رقم $BUILD_NUMBER) إلى App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+            echo "تظهر في TestFlight بعد ما تعالجها Apple (عادة 15 إلى 30 دقيقة)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### نسخة الآيفون $version تنبني بنجاح (بدون رفع)" >> "$GITHUB_STEP_SUMMARY"
+          fi

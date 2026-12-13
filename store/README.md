@@ -97,9 +97,45 @@ Apple و Google لازم يدخلوا التطبيق ليراجعوه، فجهّ
 - https://developer.apple.com/programs ← اشترك. الرسوم **99 دولار بالسنة**.
 - كفرد: اسمك يظهر كبائع. كشركة: يحتاج رقم D-U-N-S.
 
-### 2. بناء التطبيق (يحتاج Mac)
+### 2. سجّل معرّف التطبيق
 
-تطبيقات iPhone ما تنبني إلا على جهاز Mac فيه **أحدث نسخة من Xcode** (من App Store على الـ Mac)، و Node.js 24 من https://nodejs.org .
+https://developer.apple.com/account/resources/identifiers ← **+** ← **App IDs** ← **App** ← Description: `Masarifi`، Bundle ID: **Explicit** و `com.ship2bro.wardexp` ← **Continue** ← **Register**. ما يحتاج تختار أي Capabilities.
+
+### 3. أنشئ التطبيق في App Store Connect
+
+https://appstoreconnect.apple.com ← **Apps ← + ← New App**: المنصة iOS، الاسم «مصاريفي - مصاريف وديون»، اللغة الأساسية **Arabic**، الـ Bundle ID `com.ship2bro.wardexp`، الـ SKU `ward-exp`.
+
+### 4. ابنِ التطبيق وارفعه
+
+#### البناء السحابي على GitHub (بدون Mac)
+
+المستودع فيه إعداد جاهز (`.github/workflows/ios.yml`) يبني التطبيق على جهاز Mac عند GitHub، ويوقّعه، ويرفعه على App Store Connect. مجاني لأن المستودع عام. الإعداد مرة وحدة:
+
+1. **مفتاح API:** App Store Connect ← **Users and Access** ← **Integrations** ← **App Store Connect API**. أول مرة اضغط **Request Access** ووافق. بعدين **Team Keys** ← **+** ← الاسم `GitHub` والصلاحية **Admin** ← **Generate**.
+   - نزّل ملف `AuthKey_XXXXXXXXXX.p8`. **ينزل مرة وحدة بس**، فاحفظه.
+   - انسخ **Key ID** و **Issuer ID** من نفس الصفحة.
+   - صلاحية Admin ضرورية: Apple ما تسمح بالتوقيع السحابي للنشر إلا للمدير أو صاحب الحساب.
+2. **رقم الفريق:** https://developer.apple.com/account ← **Membership details** ← **Team ID** (10 أحرف وأرقام).
+3. **الأسرار في GitHub:** مستودع ward-exp ← **Settings** ← **Secrets and variables** ← **Actions** ← **New repository secret**. أضف أربعة:
+
+   | الاسم | القيمة |
+   |---|---|
+   | `APPLE_TEAM_ID` | رقم الفريق |
+   | `ASC_KEY_ID` | Key ID |
+   | `ASC_ISSUER_ID` | Issuer ID |
+   | `ASC_KEY_P8` | افتح ملف `.p8` بأي محرر نصوص وانسخ كل ما فيه، مع سطري `BEGIN` و `END` |
+
+   الأسرار ما تظهر لأحد ولا تطلع بالسجلات، حتى لو المستودع عام.
+4. **شغّل البناء:** المستودع ← **Actions** ← **iOS app** ← **Run workflow** ← خلّي «Sign and upload» مفعّل ← **Run workflow**. ياخذ تقريباً 10 إلى 20 دقيقة.
+5. لما تصير العلامة خضراء، تظهر النسخة في App Store Connect ← **TestFlight** خلال ربع ساعة إلى نص ساعة.
+
+إذا صارت العلامة حمراء، احكيلي وأنا أقرأ الخطأ وأصلّحه.
+
+كل ما يتغيّر مجلد `mobile/` يشتغل البناء لحاله للفحص فقط (بدون رفع)، ليتأكد إن التطبيق لسا ينبني.
+
+#### أو على جهاز Mac
+
+تحتاج **أحدث نسخة من Xcode** و Node.js 24 من https://nodejs.org .
 
 ```bash
 git clone https://github.com/ileaderx/ward-exp.git
@@ -109,23 +145,16 @@ npx cap sync ios
 npx cap open ios
 ```
 
-في Xcode:
+في Xcode: **App** ← **Signing & Capabilities** ← **Team** حسابك ← اختر **Any iOS Device (arm64)** ← **Product ← Archive** ← **Distribute App ← App Store Connect ← Upload**.
 
-1. اختر **App** من القائمة اليسار ← **Signing & Capabilities** ← **Team**: حساب Apple Developer تبعك. الـ Bundle Identifier هو `com.ship2bro.wardexp`.
-2. من الشريط فوق اختر الجهاز **Any iOS Device (arm64)**.
-3. **Product ← Archive**. لما يخلص: **Distribute App ← App Store Connect ← Upload**.
+### 5. صفحة التطبيق والإرسال للمراجعة
 
-ما عندك Mac؟ في خدمات تبني تطبيقات iPhone على أجهزة Mac بالسحابة (مثل Codemagic)، وأقدر أجهّز لك إعدادها.
-
-### 3. App Store Connect
-
-1. https://appstoreconnect.apple.com ← **Apps ← + ← New App**: iOS، الاسم «مصاريفي - مصاريف وديون»، اللغة الأساسية **Arabic**، الـ Bundle ID `com.ship2bro.wardexp`، الـ SKU `ward-exp`.
-2. انسخ النصوص من `store/listing/app-store.md`، وأضف **English (U.S.)** من قائمة اللغات.
-3. الصور: **iPhone 6.9"** من `store/screenshots/iphone-6.9/`، و **iPad 13"** من `store/screenshots/ipad-13/`.
-4. **App Privacy**: الإجابات في `store/listing/app-store.md`.
-5. **App Review Information**: بريد وكلمة سر حساب المراجعة، والملاحظات الجاهزة (بالإنجليزي) من نفس الملف.
-6. **Build**: اختر النسخة اللي رفعتها من Xcode (تظهر بعد ربع ساعة تقريباً).
-7. **Add for Review ← Submit**. المراجعة عادة يوم أو يومين.
+1. انسخ النصوص من `store/listing/app-store.md`، وأضف **English (U.S.)** من قائمة اللغات.
+2. الصور: **iPhone 6.9"** من `store/screenshots/iphone-6.9/`، و **iPad 13"** من `store/screenshots/ipad-13/`.
+3. **App Privacy**: الإجابات في `store/listing/app-store.md`.
+4. **App Review Information**: بريد وكلمة سر حساب المراجعة، والملاحظات الجاهزة (بالإنجليزي) من نفس الملف.
+5. **Build**: اختر النسخة اللي رفعتها.
+6. **Add for Review ← Submit**. المراجعة عادة يوم أو يومين.
 
 ### إذا رفضت Apple بسبب البند 4.2
 
@@ -144,7 +173,7 @@ Thank you for the review. Masarifi is a personal finance tool, not a repackaged 
 - **أي تعديل على الموقع يظهر بالتطبيقين فوراً**، بدون ما ترفع تحديث للمتاجر.
 - تحتاج ترفع نسخة جديدة فقط لما يتغير شيء بالتطبيق نفسه (الأيقونة، اسم التطبيق، ميزة جوال جديدة):
   - **Android:** زِد `versionCode` (رقم صحيح) وغيّر `versionName` في `mobile/android/app/build.gradle`، وابنِ ملف AAB جديد (تحت).
-  - **iPhone:** في Xcode ← **General** زِد **Build** وغيّر **Version** إذا بدك، وبعدين Archive من جديد.
+  - **iPhone:** شغّل **iOS app** من **Actions** واكتب رقم النسخة الجديدة (مثلاً `1.0.1`) بخانة **version**. رقم البناء يزيد لحاله. (أو على Mac: زِد **Build** و **Version** في Xcode وأعد الـ Archive.)
 
 ### بناء AAB جديد لـ Google Play
 
@@ -187,6 +216,7 @@ Thank you for the review. Masarifi is a personal finance tool, not a repackaged 
 ## ملاحظات تقنية
 
 - التطبيق (Capacitor 9) يفتح `https://ward-exp.ship2bro.com`. العنوان في `mobile/capacitor.config.ts` و `mobile/www/offline.html`.
+- البناء السحابي يبني الأرشيف بدون توقيع، ويوقّعه مرة وحدة عند التصدير بشهادة Apple السحابية عن طريق مفتاح API. لهيك ما في ملفات شهادات، وما تنعمل شهادة جديدة مع كل تشغيل.
 - معرّف التطبيق `com.ship2bro.wardexp` ما يتغير بعد النشر.
 - ملف خصوصية iOS (`PrivacyInfo.xcprivacy`) يصرّح بالبيانات اللي يجمعها التطبيق وبالواجهات الحساسة اللي يستخدمها.
 - إذا فعّلت النسخ الاحتياطية في MongoDB Atlas، حدّث جملة «لا نحتفظ بأي بيانات بعد الحذف» في `src/app/delete-account/page.tsx`.
