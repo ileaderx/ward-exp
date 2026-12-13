@@ -4,6 +4,7 @@ import { listUsers } from "@/lib/users";
 import { PageHeader } from "@/components/PageHeader";
 import { AccountClient } from "./AccountClient";
 import { UsersClient } from "./UsersClient";
+import { DeleteAccount } from "./DeleteAccount";
 
 export const metadata: Metadata = { title: "حسابي" };
 
@@ -15,6 +16,7 @@ export default async function AccountPage() {
       <PageHeader title="حسابي" subtitle={me.email} account={false} />
       <AccountClient me={me} />
       {users && <UsersClient users={users} meId={me.id} />}
+      <DeleteAccount />
     </>
   );
 }

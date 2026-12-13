@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import clsx from "clsx";
+import { haptic } from "@/lib/native";
 
 type Toast = { id: number; text: string; kind: "ok" | "error" };
 const ToastContext = createContext<(text: string, kind?: Toast["kind"]) => void>(() => {});
@@ -17,6 +18,8 @@ export function Toaster({ children }: { children: React.ReactNode }) {
   const push = useCallback((text: string, kind: Toast["kind"] = "ok") => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text, kind }]);
+    // A light buzz with each message in the iPhone/Android app.
+    haptic(kind === "ok" ? "success" : "error");
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
   }, []);
 

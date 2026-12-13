@@ -102,6 +102,59 @@ input[type="date"]::-webkit-date-and-time-value {
   @apply btn bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700;
 }
 
+/* Inside the iPhone/Android app: the interface shouldn't select like a web
+   page on long press. Fields and the info pages still can. */
+.native-app body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.native-app input,
+.native-app textarea,
+.native-app .doc {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Long-form text on the public info pages */
+.doc h2 {
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.doc p,
+.doc li {
+  color: var(--color-zinc-700);
+}
+.doc p {
+  margin-top: 0.75rem;
+}
+.doc ul,
+.doc ol {
+  margin-top: 0.75rem;
+  padding-inline-start: 1.25rem;
+}
+.doc ul {
+  list-style: disc;
+}
+.doc ol {
+  list-style: decimal;
+}
+.doc li + li {
+  margin-top: 0.4rem;
+}
+.doc a {
+  color: var(--color-brand-600);
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .doc p,
+  .doc li {
+    color: var(--color-zinc-300);
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { useToast } from "@/components/Toast";
+import { isNativeApp, shareFileNatively } from "@/lib/native";
 
 const FAILED = "ما قدرنا نجهّز الملف، حاول مرة ثانية.";
 
@@ -65,7 +66,8 @@ export function ExportButton({ from, to }: { from: string; to: string }) {
   // download first can use that up. So the file is fetched before the tap, and
   // again when the app comes back to the screen, in case the data changed.
   useEffect(() => {
-    if (!prefersShareSheet()) return;
+    // The iPhone/Android app shares natively and has no tap time limit.
+    if (isNativeApp() || !prefersShareSheet()) return;
     prepare(true);
     const onVisible = () => {
       if (document.visibilityState === "visible") prepare(true);
@@ -89,6 +91,7 @@ export function ExportButton({ from, to }: { from: string; to: string }) {
   }
 
   async function exportReport() {
+    if (isNativeApp()) return exportInApp();
     const useShare = prefersShareSheet();
     const entry = useShare ? prepare() : prepare(true);
     if (useShare && entry.file) return share(entry.file);
@@ -99,6 +102,20 @@ export function ExportButton({ from, to }: { from: string; to: string }) {
     if (!file) return toast(FAILED, "error");
     if (useShare) share(file);
     else download(file);
+  }
+
+  // In the app the file is saved to the app's cache and handed to the system
+  // share sheet. WebViews can't download files or use the web share sheet.
+  async function exportInApp() {
+    setBusy(true);
+    const file = await prepare(true).promise.catch(() => null);
+    setBusy(false);
+    if (!file) return toast(FAILED, "error");
+    shareFileNatively(file)
+      .then((shared) => {
+        if (!shared) toast(FAILED, "error");
+      })
+      .catch(() => toast(FAILED, "error"));
   }
 
   return (

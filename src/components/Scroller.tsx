@@ -8,7 +8,11 @@ export function Scroller({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   useEffect(() => {
-    ref.current?.scrollTo({ top: 0 });
+    // A link to a section (like /account#delete) opens at that section.
+    const hash = window.location.hash.slice(1);
+    const target = hash ? document.getElementById(decodeURIComponent(hash)) : null;
+    if (target) target.scrollIntoView({ block: "start" });
+    else ref.current?.scrollTo({ top: 0 });
   }, [pathname]);
 
   // iOS can leave the whole page shifted up after the keyboard closes.

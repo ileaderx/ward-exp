@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
+import { NativeBridge } from "@/components/NativeBridge";
 
 const font = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -29,7 +30,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ar" dir="rtl" className={font.variable}>
-      <body className="min-h-dvh font-sans text-zinc-900 antialiased dark:text-zinc-100">{children}</body>
+      <body className="min-h-dvh font-sans text-zinc-900 antialiased dark:text-zinc-100">
+        {children}
+        <NativeBridge />
+      </body>
     </html>
   );
 }

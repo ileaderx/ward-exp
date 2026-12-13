@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The iPhone/Android shell has its own tooling and generated native code.
+    "mobile/**",
   ]),
 ]);
 

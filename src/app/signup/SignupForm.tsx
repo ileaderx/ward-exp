@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Loader2, UserPlus } from "lucide-react";
 import { signup } from "@/lib/account-actions";
 import { PasswordInput } from "@/components/PasswordInput";
@@ -36,6 +37,12 @@ export function SignupForm() {
         {pending ? <Loader2 className="size-5 animate-spin" /> : <UserPlus className="size-5" />}
         إنشاء الحساب
       </button>
+      <p className="text-center text-xs text-zinc-500">
+        بإنشاء الحساب أنت توافق على{" "}
+        <Link href="/privacy" className="font-semibold text-brand-600">
+          سياسة الخصوصية
+        </Link>
+      </p>
     </form>
   );
 }

@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { BottomTabs, Sidebar } from "@/components/Nav";
 import { Toaster } from "@/components/Toast";
 import { Scroller } from "@/components/Scroller";
+import { AppLock } from "@/components/AppLock";
 
 // App shell: the screen never scrolls, only the content area does. iOS Safari
 // misplaces position:fixed bars (mid-screen tab bar after the keyboard closes,
@@ -19,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <BottomTabs />
       </div>
+      <AppLock />
     </Toaster>
   );
 }

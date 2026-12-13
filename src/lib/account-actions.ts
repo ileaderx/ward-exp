@@ -10,6 +10,7 @@ import { z } from "zod";
 import { requireAdmin, requireUser, startSession } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { SESSION_COOKIE } from "@/lib/session";
+import { safeNextPath } from "@/lib/paths";
 import type { ActionResult } from "@/lib/types";
 import User, { USER_ROLES } from "@/models/User";
 import Expense from "@/models/Expense";
@@ -40,10 +41,6 @@ function adminEmail() {
   return (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
 }
 
-function safeNext(value: FormDataEntryValue | null) {
-  const next = String(value ?? "");
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-}
 
 function isDuplicateKey(err: unknown) {
   return (err as { code?: number }).code === 11000;
@@ -93,7 +90,7 @@ export async function login(_prev: AuthFormState, formData: FormData): Promise<A
     return { error: "البريد الإلكتروني أو كلمة المرور غير صحيحة.", email };
   }
   await startSession(userId);
-  redirect(safeNext(formData.get("next")));
+  redirect(safeNextPath(formData.get("next")));
 }
 
 const signupSchema = z
@@ -172,6 +169,30 @@ export async function changePassword(formData: FormData): Promise<ActionResult> 
     await user.save();
     return { ok: true, message: "تم تغيير كلمة المرور" };
   });
+}
+
+// The App Store and Google Play require that people can delete their account
+// from inside the app. Everything they saved goes with it.
+export async function deleteMyAccount(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const me = await requireUser();
+  const password = String(formData.get("password") ?? "");
+  if (!password) return { error: "أدخل كلمة المرور للتأكيد" };
+  try {
+    await connectDB();
+    const user = await User.findById(me.id).select("passwordHash");
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      await pause();
+      return { error: "كلمة المرور غير صحيحة" };
+    }
+    await Promise.all([Expense.deleteMany({ userId: user._id }), Debt.deleteMany({ userId: user._id })]);
+    await User.deleteOne({ _id: user._id });
+  } catch (err) {
+    console.error(err);
+    return { error: GENERIC_ERROR };
+  }
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  redirect("/login?deleted=1");
 }
 
 /* ---------- managing users (admins only) ---------- */

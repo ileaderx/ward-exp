@@ -5,9 +5,11 @@ import { KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { changePassword, logout, updateProfile } from "@/lib/account-actions";
 import type { CurrentUser } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
+import { LegalLinks } from "@/components/AuthShell";
 import { Label } from "@/components/Field";
 import { PasswordInput } from "@/components/PasswordInput";
 import { useSubmit } from "@/components/useSubmit";
+import { AppLockSetting } from "./AppLockSetting";
 
 export function AccountClient({ me }: { me: CurrentUser }) {
   const profile = useSubmit();
@@ -38,6 +40,8 @@ export function AccountClient({ me }: { me: CurrentUser }) {
           </button>
         </form>
       </section>
+
+      <AppLockSetting />
 
       <section className="card p-5">
         <h2 className="mb-4 flex items-center gap-2 font-bold">
@@ -76,6 +80,7 @@ export function AccountClient({ me }: { me: CurrentUser }) {
           تسجيل الخروج
         </button>
       </form>
+      <LegalLinks />
     </div>
   );
 }

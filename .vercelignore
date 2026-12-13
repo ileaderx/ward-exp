@@ -1,0 +1,3 @@
+# The website deploy doesn't need the iPhone/Android projects or store files.
+mobile
+store

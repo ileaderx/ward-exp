@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/AuthShell";
 export const metadata: Metadata = { title: "تسجيل الدخول" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next } = await searchParams;
+  const { next, deleted } = await searchParams;
   return (
     <AuthShell
       title="أهلاً بعودتك"
@@ -20,6 +20,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </>
       }
     >
+      {deleted && (
+        <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+          تم حذف حسابك وكل بياناته.
+        </p>
+      )}
       <LoginForm next={typeof next === "string" ? next : ""} />
     </AuthShell>
   );
